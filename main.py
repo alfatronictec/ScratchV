@@ -16,6 +16,7 @@ import subprocess
 # pyinstaller --onefile --noconsole --icon=images/icon.ico --add-data "images;images" main.py
 
 idioma = "pt"
+modo = "riscv"
 codigo_python = 0
 
 def resource_path(relative_path):
@@ -138,6 +139,41 @@ def carregar_zip():
         mostrar_erro(str(e))
         print(f"[ERRO]: {e}")  # Opcional: mantém o log no terminal
 
+########## Seleção de modo
+# ===============================
+# Funções de seleção do processador
+# ===============================
+
+def selecionar_modo(novo):
+    global modo
+    modo = novo
+    atualizar_botoes_modo()
+    print("Modo:", modo)
+
+
+def atualizar_botoes_modo():
+
+    botoes = {
+        "riscv": botao_riscv,
+        "ramses": botao_ramses,
+        "mips": botao_mips
+    }
+
+    for nome, botao in botoes.items():
+        if modo == nome:
+            botao.configure(
+                fg_color="#E98512",
+                text_color="white"
+            )
+        else:
+            botao.configure(
+                fg_color="black",
+                text_color="white"
+            )
+
+################################################
+
+
 # ===============================
 # Frame central
 # ===============================
@@ -172,7 +208,7 @@ frame_central.bind("<Configure>", atualizar_fundo)
 # BARRA + BOTÃO
 # ===============================
 barra_progresso = ctk.CTkProgressBar(frame_central, width=400, progress_color="#19E912")
-barra_progresso.place(relx=0.5, rely=0.3, anchor="center")
+barra_progresso.place(relx=0.5, rely=0.4, anchor="center")
 barra_progresso.set(0)
 
 botao_zip = ctk.CTkButton(
@@ -184,7 +220,7 @@ botao_zip = ctk.CTkButton(
     text_color="black"          # cor do texto
 )
 
-botao_zip.place(relx=0.5, rely=0.45, anchor="center")
+botao_zip.place(relx=0.5, rely=0.5, anchor="center")
 
 label_erro = ctk.CTkLabel(
     frame_central,
@@ -200,6 +236,49 @@ label_erro.place(relx=0.5, rely=0.55, anchor="center")
 
 frame_topo = ctk.CTkFrame(frame_central, fg_color="transparent")
 frame_topo.place(relx=1.0, rely=0.0, anchor="ne")
+
+# ===============================
+# BOTÕES DE SELEÇÃO DO PROCESSADOR
+# ===============================
+
+botao_riscv = ctk.CTkButton(
+    frame_topo,
+    text="RISC-V",
+    width=65,
+    height=28,
+    corner_radius=0,
+    fg_color="#E98512",
+    hover_color="#C96F0A",
+    text_color="white",
+    command=lambda: selecionar_modo("riscv")
+)
+botao_riscv.pack(side="left", padx=3, pady=5)
+
+botao_ramses = ctk.CTkButton(
+    frame_topo,
+    text="RAMSES",
+    width=65,
+    height=28,
+    corner_radius=0,
+    fg_color="black",
+    hover_color="#333333",
+    text_color="white",
+    command=lambda: selecionar_modo("ramses")
+)
+botao_ramses.pack(side="left", padx=3, pady=5)
+
+botao_mips = ctk.CTkButton(
+    frame_topo,
+    text="MIPS",
+    width=65,
+    height=28,
+    corner_radius=0,
+    fg_color="black",
+    hover_color="#333333",
+    text_color="white",
+    command=lambda: selecionar_modo("mips")
+)
+botao_mips.pack(side="left", padx=3, pady=5)
 
 # carregar imagens
 img_br_color, img_br_gray = carregar_bandeira("images/br.png")
@@ -229,6 +308,7 @@ botao_es.pack(side="left", padx=5, pady=5)
 
 # estado inicial
 atualizar_botoes_idioma()
+atualizar_botoes_modo()
 
 def get_base_path():
     caminhos = [
@@ -253,13 +333,39 @@ def get_base_path():
         raise Exception("The directory could not be created in any location.")
     
 def get_nome_arquivo():
-    nomes = {
-        "pt": "codigo_gerado.asm",
-        "en": "generated_code.asm",
-        "es": "codigo_generado.asm"
-    }
-    return nomes.get(idioma, "codigo_gerado.asm")
+    
+    if modo == "riscv":
+        nomes = {
+            "pt": "codigo_gerado_riscv.asm",
+            "en": "generated_code_riscv.asm",
+            "es": "codigo_generado_riscv.asm"
+        }
+        return nomes.get(idioma, "codigo_gerado_riscv.asm")
 
+    elif modo == "mips":
+        nomes = {
+            "pt": "codigo_gerado_mips.asm",
+            "en": "generated_code_mips.asm",
+            "es": "codigo_generado_mips.asm"
+        }
+        return nomes.get(idioma, "codigo_gerado_mips.asm")
+    
+    elif modo == "ramses":
+        nomes = {
+            "pt": "codigo_gerado_ramses.rad",
+            "en": "generated_code_ramses.rad",
+            "es": "codigo_generado_ramses.rad"
+        }
+        return nomes.get(idioma, "codigo_gerado_ramses.rad")
+
+    else:
+        nomes = {
+            "pt": "codigo_gerado_.txt",
+            "en": "generated_code.txt",
+            "es": "codigo_generado.txt"
+        }
+        return nomes.get(idioma, "codigo_gerado.txt")
+    
 def gerar_assembly(codigo_python):
 
     reg = 0
@@ -276,7 +382,10 @@ def gerar_assembly(codigo_python):
 
     with open(caminho_arquivo, "w", encoding="utf-8") as f:
 
-        f.write(".text\n\n")
+        if modo == "riscv" or modo == "mips":
+            f.write(".text\n")
+            f.write(".globl main\n\n")
+            f.write("main:\n")
 
         for linha in codigo_python:
 
@@ -286,6 +395,10 @@ def gerar_assembly(codigo_python):
 
             if not linha:
                 continue
+
+            # =========================
+            # ATRIBUIÇÃO
+            # =========================
 
             if linha.startswith("v="):
                 partes = linha.split("=")
@@ -304,33 +417,45 @@ def gerar_assembly(codigo_python):
                     registradores[var] = reg_var
                     reg += 1
 
-                    if reg > 6:
-                        if idioma == "pt":
-                            raise Exception(f"Código Ultrapassou o Número de Variáveis Permitido")
-                        elif idioma == "en":
-                            raise Exception(f"Code Exceeded the Maximum Number of Variables")
-                        elif idioma == "es":
-                            raise Exception(f"El código ha superado el número máximo de variables permitido")
-                        
+                    if modo == "riscv" or modo == "mips":
+                        if reg > 6:
+                            if idioma == "pt":
+                                raise Exception(f"Código Ultrapassou o Número de Variáveis Permitido")
+                            elif idioma == "en":
+                                raise Exception(f"Code Exceeded the Maximum Number of Variables")
+                            elif idioma == "es":
+                                raise Exception(f"El código ha superado el número máximo de variables permitido")
+                            
+                    elif modo == "ramses":
+                        if reg > 2:
+                            if idioma == "pt":
+                                raise Exception(f"Código Ultrapassou o Número de Variáveis Permitido")
+                            elif idioma == "en":
+                                raise Exception(f"Code Exceeded the Maximum Number of Variables")
+                            elif idioma == "es":
+                                raise Exception(f"El código ha superado el número máximo de variables permitido")    
                 ultimo_reg = reg_var
                 
                 # Geração do assembly
                 if valor is not None:
-                    if idioma == "pt":
-                        f.write(
-                            f"   li t{reg_var}, {valor}                 "
-                            f"# Armazena o valor {valor} no registrador t{reg_var}\n\n"
-                        )
-                    elif idioma == "en":
-                        f.write(
-                            f"   li t{reg_var}, {valor}                 "
-                            f"# Store the value {valor} in register t{reg_var}\n\n"
-                        )
-                    elif idioma == "es":
-                        f.write(
-                            f"   li t{reg_var}, {valor}                 "
-                            f"# Almacena el valor {valor} en el registro t{reg_var}\n\n"
-                        )
+                    if modo == "riscv":
+                        if idioma == "pt":
+                            f.write(f"   li t{reg_var}, {valor}                 "f"# Armazena o valor {valor} no registrador t{reg_var}\n\n")
+                        elif idioma == "en":
+                            f.write(f"   li t{reg_var}, {valor}                 "f"# Store the value {valor} in register t{reg_var}\n\n")
+                        elif idioma == "es":
+                            f.write(f"   li t{reg_var}, {valor}                 "f"# Almacena el valor {valor} en el registro t{reg_var}\n\n")
+                    elif modo == "mips":
+                        if idioma == "pt":
+                            f.write(f"   li $t{reg_var}, {valor}                 "f"# Armazena o valor {valor} no registrador $t{reg_var}\n\n")
+                        elif idioma == "en":
+                            f.write(f"   li $t{reg_var}, {valor}                 "f"# Store the value {valor} in register $t{reg_var}\n\n")
+                        elif idioma == "es":
+                            f.write(f"   li $t{reg_var}, {valor}                 "f"# Almacena el valor {valor} en el registro $t{reg_var}\n\n")
+                    elif modo == "ramses":
+                        if reg_var == 0:
+                            f.write("ORG 128\n\n")
+                        f.write(f"   {var}:  DB  {valor}                 ; Armazena o valor {valor} na memoria\n\n")
             # =========================
             # SOMA
             # =========================
@@ -365,13 +490,28 @@ def gerar_assembly(codigo_python):
                         elif idioma == "es":
                             raise Exception(f"El código ha superado el número máximo de variables permitido")
                         
-                
-                if idioma == "pt":
-                    f.write(f"   add t{reg_dest}, t{r1}, t{r2}              # Soma o valor armazenado em t{r1} com o armazenado em t{r2} e armazena o resultado no registrador t{reg_dest} \n\n")
-                elif idioma == "en":
-                    f.write(f"   add t{reg_dest}, t{r1}, t{r2}              # Soma o valor armazenado em t{r1} com o armazenado em t{r2} e armazena o resultado no registrador t{reg_dest} \n\n")
-                elif idioma == "es":
-                    f.write(f"   add t{reg_dest}, t{r1}, t{r2}              # Suma el valor almacenado en t{r1} con el almacenado en t{r2} y almacena el resultado en el registro t{reg_dest} \n\n")
+                print(f"Operando 1: {op1} -> t{registradores[op1]}")
+                print(f"Operando 2: {op2} -> t{registradores[op2]}")
+
+                if modo == "riscv":
+                    if idioma == "pt":
+                        f.write(f"   add t{reg_dest}, t{r1}, t{r2}              # Soma o valor armazenado em t{r1} com o armazenado em t{r2} e armazena o resultado no registrador t{reg_dest} \n\n")
+                    elif idioma == "en":
+                        f.write(f"   add t{reg_dest}, t{r1}, t{r2}              # Soma o valor armazenado em t{r1} com o armazenado em t{r2} e armazena o resultado no registrador t{reg_dest} \n\n")
+                    elif idioma == "es":
+                        f.write(f"   add t{reg_dest}, t{r1}, t{r2}              # Suma el valor almacenado en t{r1} con el almacenado en t{r2} y almacena el resultado en el registro t{reg_dest} \n\n")
+                elif modo == "mips":
+                    if idioma == "pt":
+                        f.write(f"   add $t{reg_dest}, $t{r1}, $t{r2}         # Soma o valor armazenado em $t{r1} com o armazenado em $t{r2} e armazena o resultado no registrador $t{reg_dest} \n\n")
+                    elif idioma == "en":
+                        f.write(f"   add $t{reg_dest}, $t{r1}, $t{r2}         # Soma o valor armazenado em $t{r1} com o armazenado em $t{r2} e armazena o resultado no registrador $t{reg_dest} \n\n")
+                    elif idioma == "es":
+                        f.write(f"   add $t{reg_dest}, $t{r1}, $t{r2}         # Suma el valor almacenado en $t{r1} con el almacenado en $t{r2} y almacena el resultado en el registro $t{reg_dest} \n\n")
+                elif modo == "ramses":
+                    f.write("ORG 0\n\n")
+                    f.write(f"   LDR A, {op1}              ; Carrega o valor de {op1} no Registrador A \n\n")
+                    f.write(f"   ADD A, {op2}              ; Soma o valor de {op2} ao Registrador A \n\n")
+
                 ultimo_reg = reg_dest
                 
             # =========================
@@ -470,18 +610,29 @@ def gerar_assembly(codigo_python):
 
                 var = linha.split("=")[1].strip()
                 r = registradores[var]
-                if idioma == "pt":
-                    f.write("   li a7, 1             # Carrega o valor 1 no registrador a7, que define o codigo da syscall (servico do sistema), 1 = imprimir inteiro (print integer) \n")
-                    f.write(f"   add a0, t{r}, zero    # Copia o valor do registrador t2 para a0, a0 é o registrador usado para passar o argumento da syscall, o inteiro que será impresso  \n") 
-                    f.write("   ecall                # Executa uma chamada de sistema (environment call)\n\n")
-                elif idioma == "en":
-                    f.write("   li a7, 1             # Loads the value 1 into register a7, which defines the syscall code (system service); 1 = print integer  \n")
-                    f.write(f"   add a0, t{r}, zero    # Copies the value from register t2 to a0; a0 is the register used to pass the syscall argument, the integer that will be printed   \n") 
-                    f.write("   ecall                # Performs an environment call\n\n")                    
-                elif idioma == "es":
-                    f.write("   li a7, 1             # Carga el valor 1 en el registro a7, que define el código de la llamada al sistema (syscall), 1 = imprimir entero (print integer) \n")
-                    f.write(f"   add a0, t{r}, zero    # Copia el valor del registro t2 a a0; a0 es el registro que se utiliza para pasar el argumento de la llamada al sistema, el entero que se imprimirá  \n") 
-                    f.write("   ecall                # Ejecuta una llamada al sistema (environment call)\n\n")
+
+                if modo == "riscv":
+                    if idioma == "pt":
+                        f.write("   li a7, 1             # Carrega o valor 1 no registrador a7, que define o codigo da syscall (servico do sistema), 1 = imprimir inteiro (print integer) \n")
+                        f.write(f"   add a0, t{r}, zero    # Copia o valor do registrador t2 para a0, a0 é o registrador usado para passar o argumento da syscall, o inteiro que será impresso  \n") 
+                        f.write("   ecall                # Executa uma chamada de sistema (environment call)\n\n")
+                    elif idioma == "en":
+                        f.write("   li a7, 1             # Loads the value 1 into register a7, which defines the syscall code (system service); 1 = print integer  \n")
+                        f.write(f"   add a0, t{r}, zero    # Copies the value from register t2 to a0; a0 is the register used to pass the syscall argument, the integer that will be printed   \n") 
+                        f.write("   ecall                # Performs an environment call\n\n")                    
+                    elif idioma == "es":
+                        f.write("   li a7, 1             # Carga el valor 1 en el registro a7, que define el código de la llamada al sistema (syscall), 1 = imprimir entero (print integer) \n")
+                        f.write(f"   add a0, t{r}, zero    # Copia el valor del registro t2 a a0; a0 es el registro que se utiliza para pasar el argumento de la llamada al sistema, el entero que se imprimirá  \n") 
+                        f.write("   ecall                # Ejecuta una llamada al sistema (environment call)\n\n")
+                elif modo == "mips":
+                    if idioma == "pt":
+                        f.write("   li $v0, 1           # Carrega 1 em $v0, selecionando o serviço de impressão de inteiro \n")
+                        f.write(f"   move $a0, $t{r}      # Copia o conteúdo de $t2 para $a0, argumento da syscall  \n") 
+                        f.write("   syscall             # Executa a chamada de sistema (imprime o inteiro)\n\n")
+                        f.write("   li $v0, 10          # Carrega 10 em $v0, selecionando o serviço de encerramento\n")
+                        f.write("   syscall             # Executa a chamada de sistema (encerra o programa)\n\n")
+                elif modo == "ramses":
+                    f.write("   HLT                ; Encerra o programa\n\n")
 
             # =========================
             # IF IGUAL (BEQ)
